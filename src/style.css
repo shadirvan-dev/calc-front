@@ -410,6 +410,22 @@ h3 {
     font-size: 0.9rem;
 }
 
+.result-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+}
+
+.text-btn {
+    border: none;
+    background: transparent;
+    padding: 0;
+    color: var(--accent-2);
+    font-weight: 600;
+    cursor: pointer;
+}
+
 .result-value {
     margin: 6px 0 0;
     font-size: 2rem;

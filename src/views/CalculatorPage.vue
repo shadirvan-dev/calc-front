@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, ref } from 'vue'
+import { computed, onMounted, ref, watch } from 'vue'
 import { useAuth } from '../composables/useAuth'
 
 type HistoryItem = {
@@ -16,8 +16,10 @@ const { auth, isAuthed } = useAuth()
 const calcLoading = ref(false)
 const calcError = ref('')
 const calcResult = ref<number | null>(null)
+const lastCalc = ref<{ a: number; b: number; op: HistoryItem['op'] } | null>(null)
 const calcForm = ref({ a: '', b: '', op: 'add' as HistoryItem['op'] })
 const history = ref<HistoryItem[]>([])
+const historyKey = 'calc-history'
 
 const rawA = computed(() => String(calcForm.value.a ?? '').trim())
 const rawB = computed(() => String(calcForm.value.b ?? '').trim())
@@ -104,6 +106,7 @@ async function runCalculation(op: HistoryItem['op']) {
       throw new Error(data?.message ?? 'Calculation failed')
     }
     calcResult.value = data.result
+    lastCalc.value = { a: parsedA.value, b: parsedB.value, op }
     history.value.unshift({
       op,
       a: parsedA.value,
@@ -118,13 +121,37 @@ async function runCalculation(op: HistoryItem['op']) {
   }
 }
 
+function clearHistory() {
+  history.value = []
+  localStorage.removeItem(historyKey)
+}
+
+onMounted(() => {
+  const cached = localStorage.getItem(historyKey)
+  if (!cached) return
+  try {
+    const parsed = JSON.parse(cached) as HistoryItem[]
+    if (Array.isArray(parsed)) history.value = parsed
+  } catch {
+    localStorage.removeItem(historyKey)
+  }
+})
+
+watch(
+  history,
+  (next) => {
+    localStorage.setItem(historyKey, JSON.stringify(next))
+  },
+  { deep: true }
+)
+
 </script>
 
 <template>
   <section class="panel calc-panel">
     <div class="panel-header">
       <h2>Calculator</h2>
-      <p>Authorized math operations with the JWT guard.</p>
+      <p>Let's get that math done! Enter values below</p>
     </div>
     <div class="calc-grid">
       <div class="calc-inputs">
@@ -171,12 +198,15 @@ async function runCalculation(op: HistoryItem['op']) {
       </div>
       <div class="calc-output">
         <div class="result-card">
-          <p class="result-label">Result</p>
+          <div class="result-row">
+            <p class="result-label">Result</p>
+            <button class="text-btn" type="button" @click="clearHistory">Clear history</button>
+          </div>
           <p class="result-value">
             {{ calcResult === null ? '--' : calcResult }}
           </p>
-          <p class="result-meta" v-if="calcResult !== null">
-            {{ calcForm.a }} {{ opSymbols[calcForm.op] }} {{ calcForm.b }}
+          <p class="result-meta" v-if="calcResult !== null && lastCalc">
+            {{ lastCalc.a }} {{ opSymbols[lastCalc.op] }} {{ lastCalc.b }}
           </p>
           <p class="result-meta" v-else>Awaiting input</p>
         </div>
